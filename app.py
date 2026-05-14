@@ -6,6 +6,7 @@ from tkinter import ttk, filedialog, messagebox
 from density_core import batch_export, scan, read_xsd, read_cube_density, run_bader, ionic_charges, convert_castep, export_density, classify
 from bader_package import prepare_packages, load_packages, run_packages
 from plot_core import batch_publication, scan_plot_files
+from density_core import backend_path
 
 BASE=Path(__file__).resolve().parent
 DEFAULT=Path.home()/'Documents'
@@ -62,14 +63,14 @@ class App(tk.Tk):
         ttk.Button(self.convert,text='Open selected cube in VESTA',command=self.open_vesta).pack(anchor='w')
         self.rawsource=self.pathrow(self.raw,'Density input')
         self.structure=self.pathrow(self.raw,'Matching structure (formatted density / .chdiff)')
-        self.c2x=self.pathrow(self.raw,'c2x backend',os.getenv('DFT_C2X', shutil.which('c2x') or 'c2x'))
+        self.c2x=self.pathrow(self.raw,'c2x backend',backend_path('c2x'))
         self.diff=tk.BooleanVar();ttk.Checkbutton(self.raw,text='Extract CDD from matching .chdiff (for .check / .castep_bin)',variable=self.diff).pack(anchor='w',pady=8)
-        ttk.Label(self.raw,text='Supports .check, .castep_bin, .den_fmt, .chdiff_fmt and .chdiff through c2x.\nFor formatted grids supply a matching .cell, .cif or .xsd. Binary .chdiff requires .cell or .check.\nThe bundled backends use your existing WSL Ubuntu installation.',wraplength=920).pack(anchor='w',pady=12)
+        ttk.Label(self.raw,text='Supports .check, .castep_bin, .den_fmt, .chdiff_fmt and .chdiff through c2x.\nFor formatted grids supply a matching .cell, .cif or .xsd. Binary .chdiff requires .cell or .check.\nDesktop installers include native c2x and Bader executables.',wraplength=920).pack(anchor='w',pady=12)
         ttk.Button(self.raw,text='Convert native CASTEP density',command=self.convert_raw).pack(anchor='w')
         self.total=self.pathrow(self.bader,'Total electron density (.cube / .xsd)')
         self.castep=self.pathrow(self.bader,'Matching .castep output (ionic valences)')
         self.reference=self.pathrow(self.bader,'Optional all-electron reference (.cube)')
-        self.backend=self.pathrow(self.bader,'Henkelman Bader executable',os.getenv('DFT_BADER', shutil.which('bader') or 'bader'))
+        self.backend=self.pathrow(self.bader,'Henkelman Bader executable',backend_path('bader'))
         controls=ttk.Frame(self.bader);controls.pack(fill='x',pady=8)
         ttk.Label(controls,text='Input cube values:').pack(side='left');self.units=tk.StringVar(value='e/bohr^3');ttk.Combobox(controls,textvariable=self.units,values=['e/bohr^3','e/A^3'],state='readonly',width=14).pack(side='left',padx=8)
         ttk.Label(controls,text='WSL distribution:').pack(side='left',padx=12);self.distro=tk.StringVar(value='Ubuntu');ttk.Entry(controls,textvariable=self.distro,width=18).pack(side='left')
@@ -223,6 +224,10 @@ class App(tk.Tk):
         else:open_path(p)
 
 def main():
+    if len(sys.argv)==3 and sys.argv[1]=='--verify-native':
+        from native_check import verify
+        verify(Path(sys.argv[2]))
+        return
     App().mainloop()
 
 if __name__=='__main__':main()

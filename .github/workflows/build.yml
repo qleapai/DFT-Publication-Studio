@@ -14,7 +14,13 @@ jobs:
           python-version: '3.11'
       - run: python -m pip install . pyinstaller
       - run: python -m unittest -v
-      - run: python -m PyInstaller --noconfirm --windowed --name DFT-Studio --collect-submodules ase.io app.py
+      - uses: fortran-lang/setup-fortran@v1
+        with:
+          compiler: gcc
+          version: '13'
+      - shell: bash
+        run: bash native/build.sh
+      - run: python -m PyInstaller --noconfirm --windowed --name DFT-Studio --collect-submodules ase.io --add-binary "native_bin/*:native_bin" --add-data "native:native" app.py
       - if: runner.os == 'Windows'
         shell: pwsh
         run: '& "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" installer.iss'
@@ -27,6 +33,26 @@ jobs:
           printf 'Package: dft-publication-studio\nVersion: 0.1.0\nArchitecture: amd64\nMaintainer: qleapai\nDescription: DFT Publication Studio\n' > pkg/DEBIAN/control
           printf '[Desktop Entry]\nName=DFT Publication Studio\nExec=/opt/DFT-Studio/DFT-Studio\nType=Application\nCategories=Science;\n' > pkg/usr/share/applications/dft-studio.desktop
           dpkg-deb --root-owner-group --build pkg dist/DFT-Studio-Linux.deb
+      - if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $p=Start-Process dist/DFT-Studio-Windows.exe -ArgumentList '/VERYSILENT /NORESTART' -Wait -PassThru
+          if($p.ExitCode){throw "Installer failed"}
+          $app="$env:LOCALAPPDATA/Programs/DFT Publication Studio/DFT-Studio.exe"
+          $env:PATH="$env:SystemRoot/System32"
+          $p=Start-Process $app -ArgumentList '--verify-native verified' -Wait -PassThru
+          if($p.ExitCode){throw "Verification failed"}
+          Get-Content verified/passed.json -ErrorAction Stop
+      - if: runner.os == 'macOS'
+        run: |
+          sudo installer -pkg dist/DFT-Studio-macOS.pkg -target /
+          PATH=/nonexistent /Applications/DFT-Studio.app/Contents/MacOS/DFT-Studio --verify-native "$PWD/verified"
+          cat verified/passed.json
+      - if: runner.os == 'Linux'
+        run: |
+          sudo dpkg -i dist/DFT-Studio-Linux.deb
+          PATH=/nonexistent /opt/DFT-Studio/DFT-Studio --verify-native "$PWD/verified"
+          cat verified/passed.json
       - uses: actions/upload-artifact@v4
         with:
           name: DFT-Studio-${{ runner.os }}

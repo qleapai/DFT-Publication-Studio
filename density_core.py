@@ -195,10 +195,15 @@ def wslpath(path):
     if len(p)>2 and p[1]==':': return '/mnt/'+p[0].lower()+p[2:]
     raise ValueError('WSL backend requires a local drive path')
 
+def backend_path(name):
+    import os
+    native = Path(__file__).resolve().parent/'native_bin'/(name + ('.exe' if sys.platform=='win32' else ''))
+    return os.getenv('DFT_'+name.upper()) or (str(native) if native.is_file() else shutil.which(name) or name)
+
 def run_backend(executable, args, cwd, distro='Ubuntu'):
     import os
     candidate=Path(executable)
-    executable=Path(os.getenv('DFT_'+candidate.stem.upper()) or shutil.which(str(candidate)) or shutil.which(candidate.name) or candidate).resolve()
+    executable=(candidate if candidate.is_file() else Path(backend_path(candidate.stem))).resolve()
     if not executable.is_file(): raise ValueError('Backend executable not found: '+str(executable))
     if executable.suffix.lower()=='.exe' or sys.platform!='win32': cmd=[str(executable),*args]
     else: cmd=['wsl','-d',distro,'--cd',wslpath(cwd),'--',wslpath(executable),*args]
