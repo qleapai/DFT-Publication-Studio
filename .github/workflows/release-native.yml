@@ -1,0 +1,26 @@
+name: Publish verified native installers
+on:
+  workflow_run:
+    workflows: ["Desktop packages"]
+    types: [completed]
+    branches: [main]
+jobs:
+  release:
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository
+    permissions:
+      actions: read
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+          pattern: DFT-Studio-*
+          merge-multiple: true
+          path: installers
+      - run: |
+          for f in DFT-Studio-Windows.exe DFT-Studio-macOS.pkg DFT-Studio-Linux.deb; do test -s "installers/$f"; done
+          gh release upload v0.1.0 installers/* --clobber --repo "$GITHUB_REPOSITORY"
+        env:
+          GH_TOKEN: ${{ github.token }}
