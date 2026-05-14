@@ -1,0 +1,36 @@
+name: Desktop packages
+on: [push, workflow_dispatch]
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-22.04]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install . pyinstaller
+      - run: python -m unittest -v
+      - run: python -m PyInstaller --noconfirm --windowed --name DFT-Studio --collect-submodules ase.io app.py
+      - if: runner.os == 'Windows'
+        shell: pwsh
+        run: '& "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" installer.iss'
+      - if: runner.os == 'macOS'
+        run: pkgbuild --component dist/DFT-Studio.app --install-location /Applications dist/DFT-Studio-macOS.pkg
+      - if: runner.os == 'Linux'
+        run: |
+          mkdir -p pkg/opt pkg/DEBIAN pkg/usr/share/applications
+          cp -a dist/DFT-Studio pkg/opt/
+          printf 'Package: dft-publication-studio\nVersion: 0.1.0\nArchitecture: amd64\nMaintainer: qleapai\nDescription: DFT Publication Studio\n' > pkg/DEBIAN/control
+          printf '[Desktop Entry]\nName=DFT Publication Studio\nExec=/opt/DFT-Studio/DFT-Studio\nType=Application\nCategories=Science;\n' > pkg/usr/share/applications/dft-studio.desktop
+          dpkg-deb --root-owner-group --build pkg dist/DFT-Studio-Linux.deb
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DFT-Studio-${{ runner.os }}
+          path: |
+            dist/*.exe
+            dist/*.pkg
+            dist/*.deb

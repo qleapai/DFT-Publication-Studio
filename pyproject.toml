@@ -1,0 +1,13 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+[project]
+name = "dft-publication-studio"
+version = "0.1.0"
+description = "Desktop and notebook tools for electronic structure figures and density grids"
+requires-python = ">=3.10"
+dependencies = ["numpy", "ase", "matplotlib>=3.7", "scipy", "h5py"]
+[project.gui-scripts]
+dft-studio = "app:main"
+[tool.setuptools]
+py-modules = ["app", "density_core", "plot_core", "charge_report", "bader_package", "quantumatk_bridge"]

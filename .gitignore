@@ -1,0 +1,7 @@
+build/
+dist/
+*.egg-info/
+*.spec
+__pycache__/
+test_c2x_*/
+test_fixture_*/
