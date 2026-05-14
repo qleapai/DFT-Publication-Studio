@@ -1,0 +1,77 @@
+name: Install and open v0.1.0
+on: workflow_dispatch
+permissions:
+  actions: read
+  contents: read
+jobs:
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: DFT-Studio-${{ runner.os }}
+          run-id: 48782531844
+          github-token: ${{ github.token }}
+          path: packages
+      - if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y xvfb xauth xdotool ./packages/DFT-Studio-Linux.deb
+          xvfb-run -a bash -eu -c '
+            env -u PYTHONPATH -u PYTHONHOME PATH=/nonexistent /opt/DFT-Studio/DFT-Studio >launch.log 2>&1 &
+            pid=$!
+            trap "kill $pid || true; cat launch.log" EXIT
+            window=$(timeout 120 xdotool search --sync --onlyvisible --pid "$pid" --name "DFT Publication Studio" | head -1)
+            test -n "$window"
+            xdotool getwindowname "$window"
+            grep -m1 "/opt/DFT-Studio/.*libpython" "/proc/$pid/maps"
+          '
+      - if: runner.os == 'macOS'
+        run: |
+          sudo installer -pkg packages/DFT-Studio-macOS.pkg -target /
+          app=/Applications/DFT-Studio.app
+          test -x "$app/Contents/MacOS/DFT-Studio"
+          cat > window.swift <<'SWIFT'
+          import CoreGraphics
+          import Foundation
+          let pid = Int(CommandLine.arguments[1])!
+          for _ in 0..<120 {
+              let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
+              if windows.contains(where: { ($0[kCGWindowOwnerPID as String] as? Int) == pid && ($0[kCGWindowLayer as String] as? Int) == 0 && (($0[kCGWindowBounds as String] as? [String: Any])?["Width"] as? Double ?? 0) > 500 }) {
+                  print("Installed desktop process has a visible application window")
+                  exit(0)
+              }
+              sleep(1)
+          }
+          exit(1)
+          SWIFT
+          swiftc window.swift -o check-window
+          env -u PYTHONPATH -u PYTHONHOME PATH=/nonexistent "$app/Contents/MacOS/DFT-Studio" >launch.log 2>&1 &
+          pid=$!
+          trap 'cat launch.log; kill "$pid" || true' EXIT
+          ./check-window "$pid"
+          lsof -p "$pid" | grep -i '/Applications/DFT-Studio.app/.*python' > bundled-runtime.txt
+      - run: shasum -a 256 packages/*
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Verified-${{ runner.os }}
+          path: packages/*
+  publish:
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: Verified-*
+          merge-multiple: true
+          path: verified
+      - run: gh release upload v0.1.0 verified/* --repo "$GITHUB_REPOSITORY"
+        env:
+          GH_TOKEN: ${{ github.token }}
