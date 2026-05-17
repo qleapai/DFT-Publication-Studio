@@ -9,11 +9,12 @@ mv build/native/c2x/band_plot.fixed build/native/c2x/band_plot.c
 fc=${FC:-gfortran}
 cc=${CC:-gcc}
 suffix=
+make_cmd=make
 link=-static
 case "$(uname -s)" in
   Darwin) link="";;
-  MINGW*|MSYS*) suffix=.exe;;
+  MINGW*|MSYS*) suffix=.exe; make_cmd=mingw32-make;;
 esac
-make -C build/native/c2x -j2 CC="$cc" DEFS= LIBS= LDFLAGS=
-make -C build/native/bader -f makefile.osx_gfortran FC="$fc" LINK="$link"
+"$make_cmd" -C build/native/c2x -j2 CC="$cc" DEFS= LIBS= LDFLAGS=
+"$make_cmd" -C build/native/bader -f makefile.osx_gfortran FC="$fc" LINK="$link"
 cp "build/native/c2x/c2x$suffix" "build/native/bader/bader$suffix" native_bin/
