@@ -13,7 +13,7 @@ make_cmd=make
 link=-static
 case "$(uname -s)" in
   Darwin) link="";;
-  MINGW*|MSYS*) suffix=.exe; make_cmd=mingw32-make;;
+  MINGW*|MSYS*|UCRT*) suffix=.exe;;
 esac
 "$make_cmd" -C build/native/c2x -j2 CC="$cc" DEFS= LIBS= LDFLAGS=
 "$make_cmd" -C build/native/bader -f makefile.osx_gfortran FC="$fc" LINK="$link"
